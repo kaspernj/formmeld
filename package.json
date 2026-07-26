@@ -1,0 +1,61 @@
+{
+  "name": "formmeld",
+  "version": "0.1.0",
+  "description": "Uncontrolled form ownership for React and React Native-compatible applications",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kaspernj/formmeld.git"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "npm run clean && tsc -p tsconfig.build.json",
+    "clean": "rm -rf dist",
+    "lint": "eslint . && npm run typecheck",
+    "prepack": "npm run build",
+    "probe:declarations": "npm run build && npm run probe:dom && npm run probe:no-dom",
+    "probe:dom": "tsc -p tsconfig.dom.json",
+    "probe:no-dom": "tsc -p tsconfig.no-dom.json",
+    "verify:package": "sh scripts/verify-package.sh",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "form-data-objectizer": "^1.0.2"
+  },
+  "peerDependencies": {
+    "react": "^18.2.0 || ^19.0.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@testing-library/react": "^16.3.2",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "eslint": "^10.0.0",
+    "globals": "^16.0.0",
+    "jsdom": "^29.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "typescript": "^6.0.0",
+    "typescript-eslint": "^8.0.0",
+    "vitest": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

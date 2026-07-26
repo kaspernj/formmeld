@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext"],
+    "noEmit": true,
+    "types": ["react"]
+  },
+  "exclude": [],
+  "include": ["test/no-dom-consumer.ts"]
+}

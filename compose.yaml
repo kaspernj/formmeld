@@ -1,0 +1,11 @@
+services:
+  app:
+    build:
+      context: .
+    init: true
+    volumes:
+      - .:/workspace
+      - node_modules:/workspace/node_modules
+
+volumes:
+  node_modules:
