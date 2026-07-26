@@ -25,6 +25,8 @@ export class FormInputs {
     this.#fieldRegistrations = new Map()
     /** @type {Map<string, unknown>} */
     this.#inputs = new Map()
+    /** @type {Set<string>} */
+    this.#fieldOwnedNames = new Set()
     /** @type {(() => unknown) | undefined} */
     this.onSubmit = options.onSubmit
   }
@@ -96,6 +98,7 @@ export class FormInputs {
       }
     } else {
       this.#inputs.set(name, initialValue)
+      this.#fieldOwnedNames.add(name)
     }
 
     return {
@@ -114,6 +117,10 @@ export class FormInputs {
 
         if (fields.size === 0) {
           this.#fieldRegistrations.delete(name)
+
+          if (this.#fieldOwnedNames.delete(name)) {
+            this.#inputs.delete(name)
+          }
         }
       }
     }
@@ -160,6 +167,7 @@ export class FormInputs {
   unsetValue(name) {
     this.#assertName(name)
     this.#inputs.delete(name)
+    this.#fieldOwnedNames.delete(name)
 
     for (const field of this.#fieldRegistrations.get(name) || []) {
       field.applyValue(undefined)
@@ -180,6 +188,9 @@ export class FormInputs {
 
   /** @type {Map<string, unknown>} */
   #inputs
+
+  /** @type {Set<string>} */
+  #fieldOwnedNames
 
   /**
    * @param {string} name
@@ -211,6 +222,12 @@ export class FormInputs {
    */
   #setValue(name, value, origin) {
     this.#inputs.set(name, value)
+
+    if (origin) {
+      this.#fieldOwnedNames.add(name)
+    } else {
+      this.#fieldOwnedNames.delete(name)
+    }
 
     for (const field of this.#fieldRegistrations.get(name) || []) {
       if (field !== origin) {

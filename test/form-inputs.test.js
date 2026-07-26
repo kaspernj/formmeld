@@ -105,6 +105,86 @@ describe("FormInputs", () => {
     expect(secondApply).toHaveBeenCalledWith("typed")
   })
 
+  it("removes a field-owned value when its final registration unregisters", () => {
+    const form = new FormInputs()
+    const field = form.registerField("name", {
+      applyValue: vi.fn(),
+      initialValue: "initial"
+    })
+
+    field.setValue("typed")
+    field.unregister()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
+  })
+
+  it("preserves a shared value until the final same-name registration unregisters", () => {
+    const form = new FormInputs()
+    const first = form.registerField("name", {
+      applyValue: vi.fn(),
+      initialValue: "initial"
+    })
+    const second = form.registerField("name", {
+      applyValue: vi.fn(),
+      initialValue: "initial"
+    })
+
+    first.setValue("shared")
+    first.unregister()
+    expect(form.getValue("name")).toBe("shared")
+
+    second.unregister()
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
+  })
+
+  it("retains programmatic values assigned while no field is mounted", () => {
+    const form = new FormInputs()
+    const applyValue = vi.fn()
+
+    form.setValue("name", "programmatic")
+    form.registerField("name", {applyValue, initialValue: "field"})
+
+    expect(form.getValue("name")).toBe("programmatic")
+    expect(applyValue).toHaveBeenCalledWith("programmatic")
+  })
+
+  it("retains a programmatic value after the final mounted field unregisters", () => {
+    const form = new FormInputs()
+    const mounted = form.registerField("name", {
+      applyValue: vi.fn(),
+      initialValue: "initial"
+    })
+
+    form.setValue("name", "programmatic")
+    mounted.unregister()
+
+    const laterApplyValue = vi.fn()
+    form.registerField("name", {
+      applyValue: laterApplyValue,
+      initialValue: "later"
+    })
+
+    expect(form.getValue("name")).toBe("programmatic")
+    expect(laterApplyValue).toHaveBeenCalledWith("programmatic")
+  })
+
+  it("makes a later field write removable after a programmatic value", () => {
+    const form = new FormInputs()
+    const field = form.registerField("name", {
+      applyValue: vi.fn(),
+      initialValue: "initial"
+    })
+
+    form.setValue("name", "programmatic")
+    field.setValue("typed")
+    field.unregister()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
+  })
+
   it("makes cleanup idempotent and ignores stale writes", () => {
     const applyValue = vi.fn()
     const form = new FormInputs()

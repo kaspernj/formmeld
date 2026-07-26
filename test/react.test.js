@@ -238,7 +238,85 @@ describe("React integration", () => {
 
     rendered.unmount()
     act(() => fieldRef.current?.write("stale"))
-    expect(form.getValue("name")).toBe("typed")
+    expect(form.getValue("name")).toBeUndefined()
+  })
+
+  it("removes the sole mounted field value when React unmounts it", () => {
+    const form = new FormInputs()
+    const rendered = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(RegisteredField, {
+          applyValue: vi.fn(),
+          formRef: createRef()
+        })
+      )
+    )
+
+    expect(form.getValue("name")).toBe("field")
+
+    rendered.unmount()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
+  })
+
+  it("retains a mounted programmatic value across unmount and remount", () => {
+    const firstApplyValue = vi.fn()
+    const form = new FormInputs()
+    const rendered = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(RegisteredField, {
+          applyValue: firstApplyValue,
+          formRef: createRef()
+        })
+      )
+    )
+
+    act(() => form.setValue("name", "programmatic"))
+    expect(firstApplyValue).toHaveBeenCalledWith("programmatic")
+
+    rendered.unmount()
+
+    const laterApplyValue = vi.fn()
+    render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(RegisteredField, {
+          applyValue: laterApplyValue,
+          formRef: createRef()
+        })
+      )
+    )
+
+    expect(form.getValue("name")).toBe("programmatic")
+    expect(laterApplyValue).toHaveBeenCalledWith("programmatic")
+  })
+
+  it("removes a field write made after a mounted programmatic value", () => {
+    const fieldRef = createRef()
+    const form = new FormInputs()
+    const rendered = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(RegisteredField, {
+          applyValue: vi.fn(),
+          formRef: fieldRef
+        })
+      )
+    )
+
+    act(() => form.setValue("name", "programmatic"))
+    act(() => fieldRef.current?.write("typed"))
+    rendered.unmount()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
   })
 
   it("does not apply initialValue back to a field during StrictMode replay", () => {
@@ -334,7 +412,7 @@ describe("React integration", () => {
       })
     )
 
-    expect(firstForm.getValue("first")).toBe("first-layout")
+    expect(firstForm.getValue("first")).toBeUndefined()
     expect(firstForm.getValue("second")).toBeUndefined()
     expect(secondForm.getValue("second")).toBe("second-layout")
   })
@@ -371,7 +449,7 @@ describe("React integration", () => {
     }
 
     act(() => currentHandle.setValue("new"))
-    expect(form.getValue("first")).toBe("first")
+    expect(form.getValue("first")).toBeUndefined()
     expect(form.getValue("second")).toBe("new")
   })
 
@@ -521,7 +599,7 @@ describe("React integration", () => {
 
     rendered.unmount()
     act(() => field?.setValue("after-unmount"))
-    expect(secondForm.getValue("second")).toBe("second-layout")
+    expect(secondForm.getValue("second")).toBeUndefined()
   })
 
   it("uses latest optional field callbacks and initial values", () => {

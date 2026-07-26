@@ -1,6 +1,6 @@
 {
   "name": "formmeld",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Uncontrolled form ownership for React and React Native-compatible applications",
   "license": "MIT",
   "repository": {

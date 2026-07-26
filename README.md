@@ -23,11 +23,15 @@ values. A mounted field registers an imperative `applyValue` adapter:
   StrictMode's setup/cleanup/setup replay.
 - Otherwise, `initialValue` initializes form ownership without applying it back
   to the registering field.
-- `form.setValue(name, value)` applies the value to every mounted registration.
+- `form.setValue(name, value)` stores the value and applies it to every mounted
+  registration. Programmatically assigned values remain owned across field
+  unmounts and are applied if a field later registers that name.
 - A registration's `setValue(value)` represents user input. It updates the form
   and peer registrations while skipping its own applier.
 - `unregister()` is idempotent. Writes through an unregistered handle do
-  nothing.
+  nothing. Unregistering one of several same-name fields preserves the shared
+  value. Unregistering the final field removes a value last written by a field,
+  but preserves a value last written through `form.setValue`.
 - `unsetValue(name)` removes ownership and applies `undefined` to mounted
   fields.
 
