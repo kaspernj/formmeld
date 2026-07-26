@@ -4,13 +4,21 @@ import {
   FormContext,
   FormInputs,
   useFieldRegistration,
-  useForm
+  useForm,
+  useOptionalFieldRegistration,
+  useOptionalForm
 } from "../dist/index.js"
 
 const form = new FormInputs()
 const formObjectRef = React.createRef<FormInputs>()
 const formRef = React.createRef<unknown>()
 const hiddenInput: React.ReactElement = form.setValueWithHidden("name", null)
+const optionalForm: FormInputs | null = useOptionalForm()
+const optionalField: {setValue: (value: unknown) => void} =
+  useOptionalFieldRegistration(undefined, {
+    applyValue: () => {},
+    initialValue: undefined
+  })
 
 React.createElement(Form, {
   form,
@@ -22,5 +30,9 @@ React.createElement(Form, {
 
 void FormContext
 void hiddenInput
+void optionalField
+void optionalForm
 void useFieldRegistration
 void useForm
+void useOptionalFieldRegistration
+void useOptionalForm

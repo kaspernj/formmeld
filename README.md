@@ -42,7 +42,9 @@ import {
   FormContext,
   FormInputs,
   useFieldRegistration,
-  useForm
+  useForm,
+  useOptionalFieldRegistration,
+  useOptionalForm
 } from "formmeld"
 ```
 
@@ -78,6 +80,15 @@ registration does not require DOM APIs. For compatibility, omitting `form`
 makes `Form` create and retain one local `FormInputs` instance for its mounted
 lifetime.
 
+Reusable inputs that may render outside a form can use `useOptionalForm()`,
+which returns the current `FormInputs` or `null`. They can register through
+`useOptionalFieldRegistration(name, options)`, where `name` may be a string,
+`null`, or `undefined`. The returned `{setValue}` handle remains stable and its
+write is a safe no-op until both a form and a non-empty string name are present.
+It automatically activates, unregisters, and retargets as the surrounding form
+or name changes. Use the strict hooks when form membership and a valid name are
+required.
+
 `Form` also supports the migration props from API Maker:
 
 - `formObjectRef` is assigned the selected `FormInputs` after commit and reset
@@ -109,11 +120,11 @@ control, while Formmeld owns collected values.
 ```jsx
 import {useRef} from "react"
 import {TextInput} from "react-native"
-import {useFieldRegistration} from "formmeld"
+import {useOptionalFieldRegistration} from "formmeld"
 
-function NameInput({defaultValue = ""}) {
+function NameInput({defaultValue = "", name}) {
   const inputRef = useRef(null)
-  const field = useFieldRegistration("profile[name]", {
+  const field = useOptionalFieldRegistration(name, {
     initialValue: defaultValue,
     applyValue(value) {
       inputRef.current?.setNativeProps({
@@ -141,11 +152,11 @@ back to and its cursor is not reset.
 
 ```jsx
 import {useRef} from "react"
-import {useFieldRegistration} from "formmeld"
+import {useOptionalFieldRegistration} from "formmeld"
 
-function EmailInput({defaultValue = ""}) {
+function EmailInput({defaultValue = "", name}) {
   const inputRef = useRef(null)
-  const field = useFieldRegistration("account[email]", {
+  const field = useOptionalFieldRegistration(name, {
     initialValue: defaultValue,
     applyValue(value) {
       if (inputRef.current) {
@@ -157,7 +168,7 @@ function EmailInput({defaultValue = ""}) {
   return (
     <input
       defaultValue={defaultValue}
-      name="account[email]"
+      name={name}
       onInput={(event) => field.setValue(event.currentTarget.value)}
       ref={inputRef}
     />
@@ -172,7 +183,7 @@ const form = useMemo(() => new FormInputs(), [])
 
 return (
   <Form form={form} onSubmit={() => save(form.asObject())} useHtmlForm>
-    <EmailInput />
+    <EmailInput name="account[email]" />
     <button type="submit">Save</button>
   </Form>
 )

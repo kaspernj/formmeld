@@ -34,12 +34,22 @@ cd "$temporary_dir/consumer"
 npm init --yes >/dev/null
 npm install --ignore-scripts "$tarball_path" >/dev/null
 node --input-type=module -e '
-  import {FormInputs} from "formmeld"
+  import {
+    FormInputs,
+    useOptionalFieldRegistration,
+    useOptionalForm
+  } from "formmeld"
   const form = new FormInputs()
   form.setValue("profile[name]", "packed")
   const serialized = form.asObject()
   if (serialized.profile?.name !== "packed") {
     throw new Error("Packed package did not execute correctly")
+  }
+  if (
+    typeof useOptionalFieldRegistration !== "function"
+    || typeof useOptionalForm !== "function"
+  ) {
+    throw new Error("Packed package did not export the optional React hooks")
   }
 '
 

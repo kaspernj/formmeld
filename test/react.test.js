@@ -9,7 +9,14 @@ import React, {
 } from "react"
 import {act, render, screen} from "@testing-library/react"
 import {describe, expect, it, vi} from "vitest"
-import {Form, FormInputs, useFieldRegistration, useForm} from "../src/index.js"
+import {
+  Form,
+  FormInputs,
+  useFieldRegistration,
+  useForm,
+  useOptionalFieldRegistration,
+  useOptionalForm
+} from "../src/index.js"
 
 function ContextReader() {
   const form = useForm()
@@ -33,6 +40,53 @@ function RegisteredField({applyValue, formRef}) {
 }
 
 describe("React integration", () => {
+  it("reads optional form context without throwing", () => {
+    /** @type {Array<FormInputs | null>} */
+    const observedForms = []
+    const form = new FormInputs()
+
+    function OptionalContextReader() {
+      observedForms.push(useOptionalForm())
+      return null
+    }
+
+    const rendered = render(React.createElement(OptionalContextReader))
+    rendered.rerender(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalContextReader)
+      )
+    )
+
+    expect(observedForms).toEqual([null, form])
+  })
+
+  it("keeps strict form APIs fail-fast", () => {
+    function StrictFormReader() {
+      useForm()
+      return null
+    }
+
+    function StrictUnnamedField() {
+      useFieldRegistration("", {applyValue: vi.fn(), initialValue: "initial"})
+      return null
+    }
+
+    expect(() => render(React.createElement(StrictFormReader))).toThrow(
+      "useForm must be used inside Form"
+    )
+    expect(() =>
+      render(
+        React.createElement(
+          Form,
+          null,
+          React.createElement(StrictUnnamedField)
+        )
+      )
+    ).toThrow("'name' is required")
+  })
+
   it("creates one stable local FormInputs when form is omitted", () => {
     /** @type {import("../src/form-inputs.js").FormInputs[]} */
     const observedForms = []
@@ -319,5 +373,227 @@ describe("React integration", () => {
     act(() => currentHandle.setValue("new"))
     expect(form.getValue("first")).toBe("first")
     expect(form.getValue("second")).toBe("new")
+  })
+
+  it("returns a stable no-op field handle outside Form and for unnamed fields", () => {
+    /** @type {Array<{setValue: (value: unknown) => void}>} */
+    const handles = []
+    const form = new FormInputs()
+
+    /**
+     * @param {{name?: string | null}} props
+     */
+    function OptionalField({name}) {
+      const field = useOptionalFieldRegistration(name, {
+        applyValue: vi.fn(),
+        initialValue: "initial"
+      })
+
+      handles.push(field)
+      useLayoutEffect(() => field.setValue("layout"), [field, name])
+      return null
+    }
+
+    const outside = render(React.createElement(OptionalField, {name: "outside"}))
+    const outsideHandle = handles.at(-1)
+    act(() => handles.at(-1)?.setValue("outside-write"))
+    outside.unmount()
+
+    const unnamedHandleStart = handles.length
+    const unnamed = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalField, {name: null})
+      )
+    )
+    unnamed.rerender(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalField, {name: ""})
+      )
+    )
+    act(() => handles.at(-1)?.setValue("unnamed-write"))
+
+    expect(outsideHandle).toBeDefined()
+    expect(
+      handles
+        .slice(unnamedHandleStart)
+        .every((handle) => handle === handles[unnamedHandleStart])
+    ).toBe(true)
+    expect(form.asObject()).toEqual({})
+  })
+
+  it("activates for a valid name before a later layout effect", () => {
+    const form = new FormInputs()
+
+    /**
+     * @param {{name?: string}} props
+     */
+    function OptionalLayoutField({name}) {
+      const field = useOptionalFieldRegistration(name, {
+        applyValue: vi.fn(),
+        initialValue: `${name}-initial`
+      })
+
+      useLayoutEffect(() => field.setValue(`${name}-layout`), [field, name])
+      return null
+    }
+
+    const rendered = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalLayoutField)
+      )
+    )
+    rendered.rerender(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalLayoutField, {name: "active"})
+      )
+    )
+
+    expect(form.getValue("active")).toBe("active-layout")
+  })
+
+  it("unregisters and retargets optional fields when the name or form changes", () => {
+    const firstForm = new FormInputs()
+    const secondForm = new FormInputs()
+    const applyValue = vi.fn()
+    /** @type {{setValue: (value: unknown) => void} | undefined} */
+    let field
+
+    /**
+     * @param {{form: FormInputs, name: string | null, value: string}} props
+     */
+    function OptionalFieldInForm({form, name, value}) {
+      return React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalChangingField, {name, value})
+      )
+    }
+
+    /**
+     * @param {{name: string | null, value: string}} props
+     */
+    function OptionalChangingField({name, value}) {
+      field = useOptionalFieldRegistration(name, {
+        applyValue,
+        initialValue: `${value}-initial`
+      })
+
+      useLayoutEffect(() => field?.setValue(value), [name, value])
+      return null
+    }
+
+    const rendered = render(
+      React.createElement(OptionalFieldInForm, {
+        form: firstForm,
+        name: "first",
+        value: "first-layout"
+      })
+    )
+    rendered.rerender(
+      React.createElement(OptionalFieldInForm, {
+        form: firstForm,
+        name: null,
+        value: "inactive-layout"
+      })
+    )
+    act(() => firstForm.setValue("first", "after-unregister"))
+    expect(applyValue).not.toHaveBeenCalled()
+
+    rendered.rerender(
+      React.createElement(OptionalFieldInForm, {
+        form: secondForm,
+        name: "second",
+        value: "second-layout"
+      })
+    )
+
+    expect(firstForm.getValue("first")).toBe("after-unregister")
+    expect(firstForm.getValue("second")).toBeUndefined()
+    expect(secondForm.getValue("second")).toBe("second-layout")
+
+    rendered.unmount()
+    act(() => field?.setValue("after-unmount"))
+    expect(secondForm.getValue("second")).toBe("second-layout")
+  })
+
+  it("uses latest optional field callbacks and initial values", () => {
+    const firstApply = vi.fn()
+    const secondApply = vi.fn()
+    const form = new FormInputs()
+
+    /**
+     * @param {{active: boolean, applyValue: (value: unknown) => void, initialValue: string}} props
+     */
+    function OptionalField({active, applyValue, initialValue}) {
+      useOptionalFieldRegistration(active ? "name" : null, {
+        applyValue,
+        initialValue
+      })
+      return null
+    }
+
+    const rendered = render(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalField, {
+          active: false,
+          applyValue: firstApply,
+          initialValue: "first"
+        })
+      )
+    )
+    rendered.rerender(
+      React.createElement(
+        Form,
+        {form},
+        React.createElement(OptionalField, {
+          active: true,
+          applyValue: secondApply,
+          initialValue: "second"
+        })
+      )
+    )
+    act(() => form.setValue("name", "programmatic"))
+
+    expect(form.getValue("name")).toBe("programmatic")
+    expect(firstApply).not.toHaveBeenCalled()
+    expect(secondApply).toHaveBeenCalledWith("programmatic")
+  })
+
+  it("does not write an optional initial value back during StrictMode replay", () => {
+    const applyValue = vi.fn()
+    const form = new FormInputs()
+
+    function OptionalField() {
+      useOptionalFieldRegistration("name", {
+        applyValue,
+        initialValue: "field"
+      })
+      return null
+    }
+
+    render(
+      React.createElement(
+        StrictMode,
+        null,
+        React.createElement(
+          Form,
+          {form},
+          React.createElement(OptionalField)
+        )
+      )
+    )
+
+    expect(form.getValue("name")).toBe("field")
+    expect(applyValue).not.toHaveBeenCalled()
   })
 })

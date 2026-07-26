@@ -18,7 +18,7 @@ export const FormContext = createContext(
  * @returns {import("./form-inputs.js").FormInputs}
  */
 export function useForm() {
-  const form = useContext(FormContext)
+  const form = useOptionalForm()
 
   if (!form) {
     throw new Error("useForm must be used inside Form")
@@ -28,14 +28,23 @@ export function useForm() {
 }
 
 /**
- * Registers an uncontrolled field for its mounted lifecycle.
+ * Reads the current form when present.
  *
- * @param {string} name
+ * @returns {import("./form-inputs.js").FormInputs | null}
+ */
+export function useOptionalForm() {
+  return useContext(FormContext)
+}
+
+/**
+ * Owns the shared lifecycle mechanics for strict and optional field hooks.
+ *
+ * @param {import("./form-inputs.js").FormInputs | null} form
+ * @param {string | null | undefined} name
  * @param {{applyValue: (value: unknown) => void, initialValue: unknown}} options
  * @returns {{setValue: (value: unknown) => void}}
  */
-export function useFieldRegistration(name, {applyValue, initialValue}) {
-  const form = useForm()
+function useFieldRegistrationLifecycle(form, name, {applyValue, initialValue}) {
   const applyValueRef = useRef(applyValue)
   const initialValueRef = useRef(initialValue)
   const registrationRef = useRef(
@@ -53,6 +62,10 @@ export function useFieldRegistration(name, {applyValue, initialValue}) {
   initialValueRef.current = initialValue
 
   useLayoutEffect(() => {
+    if (!form || typeof name !== "string" || name.length === 0) {
+      return
+    }
+
     const registration = form.registerField(name, {
       applyValue: (/** @type {unknown} */ value) => applyValueRef.current(value),
       initialValue: initialValueRef.current
@@ -70,6 +83,36 @@ export function useFieldRegistration(name, {applyValue, initialValue}) {
   }, [form, name])
 
   return handleRef.current
+}
+
+/**
+ * Registers an uncontrolled field for its mounted lifecycle.
+ *
+ * @param {string} name
+ * @param {{applyValue: (value: unknown) => void, initialValue: unknown}} options
+ * @returns {{setValue: (value: unknown) => void}}
+ */
+export function useFieldRegistration(name, options) {
+  const form = useForm()
+
+  if (typeof name !== "string" || name.length === 0) {
+    throw new Error("'name' is required")
+  }
+
+  return useFieldRegistrationLifecycle(form, name, options)
+}
+
+/**
+ * Optionally registers an uncontrolled field when both form and name exist.
+ *
+ * @param {string | null | undefined} name
+ * @param {{applyValue: (value: unknown) => void, initialValue: unknown}} options
+ * @returns {{setValue: (value: unknown) => void}}
+ */
+export function useOptionalFieldRegistration(name, options) {
+  const form = useOptionalForm()
+
+  return useFieldRegistrationLifecycle(form, name, options)
 }
 
 /**
