@@ -211,6 +211,82 @@ describe("FormInputs", () => {
     expect(applyValue).toHaveBeenCalledWith(undefined)
   })
 
+  it("resets every owned value and clears registered fields", () => {
+    const applyValue = vi.fn()
+    const form = new FormInputs()
+
+    form.setValue("name", "owned")
+    form.registerField("other[name]", {applyValue, initialValue: "initial"})
+
+    form.reset()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(form.getValue("other[name]")).toBeUndefined()
+    expect(form.asObject()).toEqual({})
+    expect(applyValue).toHaveBeenCalledWith(undefined)
+  })
+
+  it("resets field-owned values across duplicate registrations", () => {
+    const firstApply = vi.fn()
+    const secondApply = vi.fn()
+    const form = new FormInputs()
+
+    const field = form.registerField("name", {applyValue: firstApply, initialValue: "a"})
+    field.setValue("typed")
+    form.registerField("name", {applyValue: secondApply, initialValue: "b"})
+
+    form.reset()
+
+    expect(form.getValue("name")).toBeUndefined()
+    expect(firstApply).toHaveBeenLastCalledWith(undefined)
+    expect(secondApply).toHaveBeenLastCalledWith(undefined)
+  })
+
+  it("notifies reset listeners after the values are cleared", () => {
+    const form = new FormInputs()
+    /** @type {Array<unknown>} */
+    const observedValues = []
+
+    form.setValue("name", "owned")
+    form.onReset(() => observedValues.push(form.getValue("name")))
+    form.reset()
+
+    expect(observedValues).toEqual([undefined])
+  })
+
+  it("stops notifying a reset listener after unsubscribe", () => {
+    const form = new FormInputs()
+    const listener = vi.fn()
+    const unsubscribe = form.onReset(listener)
+
+    form.reset()
+    unsubscribe()
+    form.reset()
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it("lets the next writer own a value written after a reset", () => {
+    const form = new FormInputs()
+
+    form.setValue("name", "old")
+    form.reset()
+    form.setValue("name", "new")
+
+    expect(form.getValue("name")).toBe("new")
+    expect(form.asObject()).toEqual({name: "new"})
+  })
+
+  it("keeps the submit callback across a reset", () => {
+    const onSubmit = vi.fn()
+    const form = new FormInputs({onSubmit})
+
+    form.reset()
+    form.submit()
+
+    expect(onSubmit).toHaveBeenCalledOnce()
+  })
+
   it("submits through the latest callback", () => {
     const firstSubmit = vi.fn()
     const form = new FormInputs({onSubmit: firstSubmit})

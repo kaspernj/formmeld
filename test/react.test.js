@@ -14,8 +14,10 @@ import {
   FormInputs,
   useFieldRegistration,
   useForm,
+  useFormReset,
   useOptionalFieldRegistration,
-  useOptionalForm
+  useOptionalForm,
+  useOptionalFormReset
 } from "../src/index.js"
 
 function ContextReader() {
@@ -673,5 +675,103 @@ describe("React integration", () => {
 
     expect(form.getValue("name")).toBe("field")
     expect(applyValue).not.toHaveBeenCalled()
+  })
+
+  it("runs a reset listener inside a form and unsubscribes on unmount", () => {
+    const listener = vi.fn()
+    const form = new FormInputs()
+
+    function ResetSubscriber() {
+      useOptionalFormReset(listener)
+      return null
+    }
+
+    const rendered = render(
+      React.createElement(Form, {form}, React.createElement(ResetSubscriber))
+    )
+
+    form.reset()
+
+    expect(listener).toHaveBeenCalledOnce()
+
+    rendered.unmount()
+    form.reset()
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it("keeps an optional reset listener inactive outside a form", () => {
+    const listener = vi.fn()
+
+    function OutsideForm() {
+      useOptionalFormReset(listener)
+      return null
+    }
+
+    expect(() => render(React.createElement(OutsideForm))).not.toThrow()
+  })
+
+  it("throws a strict reset listener outside a form", () => {
+    function StrictSubscriber() {
+      useFormReset(() => {})
+      return null
+    }
+
+    expect(() => render(React.createElement(StrictSubscriber))).toThrow(
+      "useForm must be used inside Form"
+    )
+  })
+
+  it("retargets reset listeners when the surrounding form changes", () => {
+    const firstForm = new FormInputs()
+    const secondForm = new FormInputs()
+    const listener = vi.fn()
+
+    function ResetSubscriber() {
+      useOptionalFormReset(listener)
+      return null
+    }
+
+    const rendered = render(
+      React.createElement(Form, {form: firstForm}, React.createElement(ResetSubscriber))
+    )
+
+    rendered.rerender(
+      React.createElement(Form, {form: secondForm}, React.createElement(ResetSubscriber))
+    )
+
+    firstForm.reset()
+
+    expect(listener).not.toHaveBeenCalled()
+
+    secondForm.reset()
+
+    expect(listener).toHaveBeenCalledOnce()
+  })
+
+  it("fires a reset listener once during StrictMode replay", () => {
+    const listener = vi.fn()
+    const form = new FormInputs()
+
+    function ResetSubscriber() {
+      useOptionalFormReset(listener)
+      return null
+    }
+
+    render(
+      React.createElement(
+        StrictMode,
+        null,
+        React.createElement(
+          Form,
+          {form},
+          React.createElement(ResetSubscriber)
+        )
+      )
+    )
+
+    form.reset()
+
+    expect(listener).toHaveBeenCalledOnce()
   })
 })

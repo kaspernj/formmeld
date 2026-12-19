@@ -27,6 +27,8 @@ export class FormInputs {
     this.#inputs = new Map()
     /** @type {Set<string>} */
     this.#fieldOwnedNames = new Set()
+    /** @type {Set<() => void>} */
+    this.#resetListeners = new Set()
     /** @type {(() => unknown) | undefined} */
     this.onSubmit = options.onSubmit
   }
@@ -175,6 +177,48 @@ export class FormInputs {
   }
 
   /**
+   * Subscribes a listener to reset events. Listeners run after `reset()`
+   * cleared every owned value, so they observe the empty form. Registered
+   * fields do not need a listener: their applier receives `undefined` from
+   * `reset()` like any other value change.
+   *
+   * @param {() => void} listener
+   * @returns {() => void} Removes the subscription.
+   */
+  onReset(listener) {
+    this.#resetListeners.add(listener)
+
+    return () => {
+      this.#resetListeners.delete(listener)
+    }
+  }
+
+  /**
+   * Clears every owned value and resets all mounted fields.
+   *
+   * Ownership is fully released: a value written after a reset is owned by
+   * whoever writes it next. Registered fields receive `undefined` through
+   * their appliers, and reset listeners run afterwards. The `onSubmit`
+   * callback is not part of the form values and stays in place.
+   *
+   * @returns {void}
+   */
+  reset() {
+    this.#inputs.clear()
+    this.#fieldOwnedNames.clear()
+
+    for (const fields of this.#fieldRegistrations.values()) {
+      for (const field of fields) {
+        field.applyValue(undefined)
+      }
+    }
+
+    for (const listener of [...this.#resetListeners]) {
+      listener()
+    }
+  }
+
+  /**
    * @returns {unknown}
    */
   submit() {
@@ -191,6 +235,9 @@ export class FormInputs {
 
   /** @type {Set<string>} */
   #fieldOwnedNames
+
+  /** @type {Set<() => void>} */
+  #resetListeners
 
   /**
    * @param {string} name

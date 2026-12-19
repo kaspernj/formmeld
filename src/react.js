@@ -116,6 +116,50 @@ export function useOptionalFieldRegistration(name, options) {
 }
 
 /**
+ * Owns the shared lifecycle mechanics for strict and optional reset hooks.
+ *
+ * @param {import("./form-inputs.js").FormInputs | null} form
+ * @param {() => void} listener
+ */
+function useFormResetLifecycle(form, listener) {
+  const listenerRef = useRef(listener)
+
+  listenerRef.current = listener
+
+  useLayoutEffect(() => {
+    if (!form) {
+      return
+    }
+
+    return form.onReset(() => listenerRef.current())
+  }, [form])
+}
+
+/**
+ * Runs the listener whenever the surrounding form is reset. The listener
+ * observes the already-cleared form, so it can reset the input's own control.
+ *
+ * @param {() => void} listener
+ */
+export function useFormReset(listener) {
+  const form = useForm()
+
+  useFormResetLifecycle(form, listener)
+}
+
+/**
+ * Runs the listener whenever a surrounding form is reset. Outside a form the
+ * subscription stays inactive, so reusable inputs can render standalone.
+ *
+ * @param {() => void} listener
+ */
+export function useOptionalFormReset(listener) {
+  const form = useOptionalForm()
+
+  useFormResetLifecycle(form, listener)
+}
+
+/**
  * @template [TFormElement=unknown]
  * @typedef {object} FormProps
  * @property {React.ReactNode} [children]

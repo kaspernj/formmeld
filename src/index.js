@@ -5,6 +5,8 @@ export {
   FormContext,
   useFieldRegistration,
   useForm,
+  useFormReset,
   useOptionalFieldRegistration,
-  useOptionalForm
+  useOptionalForm,
+  useOptionalFormReset
 } from "./react.js"

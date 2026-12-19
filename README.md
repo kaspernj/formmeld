@@ -4,6 +4,10 @@ Formmeld gives one object ownership of form values while inputs remain
 uncontrolled. It works with React DOM and React Native-compatible input
 adapters, without putting DOM or React Native APIs in its value core.
 
+A form can also be reset as a whole: `reset()` clears every owned value and
+lets mounted inputs clear their own controls, so a create form can start over
+without remounting its inputs or abusing `key` props to force re-renders.
+
 ## Install
 
 ```sh
@@ -34,6 +38,15 @@ values. A mounted field registers an imperative `applyValue` adapter:
   but preserves a value last written through `form.setValue`.
 - `unsetValue(name)` removes ownership and applies `undefined` to mounted
   fields.
+- `reset()` clears every owned value, applies `undefined` to every mounted
+  field, and then runs the form's reset listeners. Ownership is fully
+  released: a value written after a reset is owned by whoever writes it next.
+  The `onSubmit` callback is not a form value and stays in place.
+- `onReset(listener)` subscribes a listener to reset events and returns its
+  removal. Listeners run after `reset()` cleared the values, so they observe
+  the empty form. Inputs that do not register a value applier can still hook
+  into reset this way; registered fields already receive `undefined` through
+  their appliers.
 
 Multiple mounted fields with the same name are supported and synchronized in
 registration order.
@@ -47,8 +60,10 @@ import {
   FormInputs,
   useFieldRegistration,
   useForm,
+  useFormReset,
   useOptionalFieldRegistration,
-  useOptionalForm
+  useOptionalForm,
+  useOptionalFormReset
 } from "formmeld"
 ```
 
@@ -62,6 +77,12 @@ import {
   is universal: it does not inspect the platform, mount the element, or require
   React DOM or React Native.
 - `unsetValue(name)` removes and programmatically unsets a value.
+- `reset()` clears every owned value, applies `undefined` to every mounted
+  field, and then runs the reset listeners. Use it to start a create form over
+  without remounting its inputs; ownership is released, so the next write owns
+  the value again. The `onSubmit` callback stays in place.
+- `onReset(listener)` subscribes to reset events and returns its removal.
+  Listeners run after the values are cleared.
 - `asObject()` converts bracketed names into an object using
   `form-data-objectizer` semantics. For example,
   `project[contributors][0][name]` becomes nested objects with a `"0"` key.
@@ -92,6 +113,12 @@ write is a safe no-op until both a form and a non-empty string name are present.
 It automatically activates, unregisters, and retargets as the surrounding form
 or name changes. Use the strict hooks when form membership and a valid name are
 required.
+
+Inputs that only need to react to a form reset — to clear their own control
+without owning a value — use `useFormReset(listener)` inside a `Form`, or
+`useOptionalFormReset(listener)` to stay inactive outside one. The listener
+runs after `reset()` cleared the values and is re-subscribed when the
+surrounding form changes; the subscription is removed on unmount.
 
 `Form` also supports the migration props from API Maker:
 
@@ -191,6 +218,43 @@ return (
     <button type="submit">Save</button>
   </Form>
 )
+```
+
+Reset a create form after a successful save. The form clears its values, and
+each input clears its own control by hooking into the reset — no `key` prop
+remount and no re-render hack:
+
+```jsx
+function ResettableEmailInput({defaultValue = "", name}) {
+  const inputRef = useRef(null)
+
+  useOptionalFormReset(() => {
+    if (inputRef.current) {
+      inputRef.current.value = ""
+    }
+  })
+
+  const field = useOptionalFieldRegistration(name, {
+    initialValue: defaultValue,
+    applyValue(value) {
+      if (inputRef.current) {
+        inputRef.current.value = value == null ? "" : String(value)
+      }
+    }
+  })
+
+  return (
+    <input
+      defaultValue={defaultValue}
+      name={name}
+      onInput={(event) => field.setValue(event.currentTarget.value)}
+      ref={inputRef}
+    />
+  )
+}
+
+// After a successful save:
+form.reset()
 ```
 
 ## License
